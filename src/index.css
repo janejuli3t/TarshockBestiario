@@ -1,0 +1,181 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    scrollbar-width: thin;
+    scrollbar-color: #5a431d #0b0906;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: #c9b78f;
+    font-family: 'IM Fell English', Georgia, serif;
+    background-color: #0a0805;
+    background-image:
+      radial-gradient(125% 80% at 50% -15%, rgba(120, 92, 46, 0.16), transparent 55%),
+      radial-gradient(110% 70% at 50% 120%, rgba(84, 19, 15, 0.16), transparent 60%),
+      linear-gradient(180deg, #0c0a07 0%, #080604 100%);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Stone / parchment grain overlay across the whole page */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+    background-size: 200px 200px;
+    opacity: 0.05;
+    mix-blend-mode: overlay;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: 'Cinzel', serif;
+    margin: 0;
+  }
+
+  ::selection {
+    background: rgba(176, 138, 69, 0.32);
+    color: #f4ecd8;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0b0906;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: linear-gradient(#5a431d, #2a2012);
+    border: 2px solid #0b0906;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #7d5f2c;
+  }
+}
+
+@layer components {
+  /* A framed, dark vellum-on-stone panel */
+  .panel {
+    position: relative;
+    background:
+      linear-gradient(180deg, rgba(28, 23, 16, 0.97), rgba(15, 12, 8, 0.97));
+    border: 1px solid rgba(176, 138, 69, 0.22);
+    box-shadow:
+      0 22px 60px -24px rgba(0, 0, 0, 0.95),
+      inset 0 0 55px rgba(0, 0, 0, 0.55);
+  }
+
+  /* Small-caps engraved label */
+  .label-sc {
+    font-family: 'IM Fell English SC', 'Cinzel', serif;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #9c855c;
+    font-size: 0.72rem;
+  }
+
+  .ink {
+    color: #c9b78f;
+  }
+  .ink-faint {
+    color: #8d7a55;
+  }
+  .ink-bright {
+    color: #e4d3a7;
+  }
+
+  .gold-rule {
+    height: 1px;
+    border: 0;
+    background: linear-gradient(90deg, transparent, rgba(176, 138, 69, 0.55), transparent);
+  }
+
+  /* Illuminated drop capital for archivist entries */
+  .dropcap::first-letter {
+    font-family: 'Cinzel Decorative', serif;
+    float: left;
+    font-size: 3.4em;
+    line-height: 0.72;
+    padding: 0.06em 0.14em 0 0;
+    color: #b08a45;
+    text-shadow: 0 3px 8px rgba(0, 0, 0, 0.6);
+  }
+
+  /* Diegetic toggle / filter rune-button */
+  .rune-btn {
+    font-family: 'IM Fell English SC', 'Cinzel', serif;
+    letter-spacing: 0.12em;
+    font-size: 0.74rem;
+    color: #9c855c;
+    border: 1px solid rgba(176, 138, 69, 0.25);
+    background: rgba(20, 16, 10, 0.6);
+    padding: 0.3rem 0.62rem;
+    transition: color 0.25s ease, border-color 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+  }
+  .rune-btn:hover {
+    color: #d9b56a;
+    border-color: rgba(176, 138, 69, 0.6);
+  }
+  .rune-btn-active {
+    color: #0c0a07;
+    background: linear-gradient(180deg, #c2974c, #8a6a35);
+    border-color: #d9b56a;
+    box-shadow: 0 0 16px rgba(176, 138, 69, 0.35);
+  }
+
+  /* Aged parchment page used for the "Manuscrito Antigo" easter-egg */
+  .manuscript-paper {
+    background-color: #d8c39b;
+    background-image:
+      radial-gradient(120% 120% at 50% -10%, rgba(120, 84, 40, 0.22), transparent 55%),
+      radial-gradient(90% 80% at 50% 115%, rgba(70, 44, 18, 0.42), transparent 60%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23p)' opacity='0.5'/%3E%3C/svg%3E");
+    background-size: cover, cover, 240px 240px;
+    background-blend-mode: normal, normal, soft-light;
+    color: #3a2c18;
+    box-shadow:
+      inset 0 0 140px rgba(70, 40, 15, 0.5),
+      inset 0 0 40px rgba(40, 22, 8, 0.55);
+  }
+  .manuscript-paper .ink-brown {
+    color: #41301a;
+  }
+  .manuscript-paper .ink-brown-faint {
+    color: #6b5234;
+  }
+}
+
+@layer utilities {
+  .text-shadow-deep {
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+  }
+  .text-shadow-gold {
+    text-shadow: 0 0 18px rgba(176, 138, 69, 0.25), 0 2px 8px rgba(0, 0, 0, 0.8);
+  }
+  .no-drag {
+    -webkit-user-drag: none;
+    user-select: none;
+  }
+  .paragraph-justify {
+    text-align: justify;
+    hyphens: auto;
+  }
+}
