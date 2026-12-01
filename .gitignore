@@ -6,3 +6,9 @@ dist-ssr
 .DS_Store
 npm-debug.log*
 .claude/settings.local.json
+
+# nota pessoal: tem caminhos, endereço de rede e lembretes desta máquina
+howto.txt
+# material de origem (fotos, texturas e os desenhos crus das criaturas):
+# fica só na máquina. O que o site usa são os .webp já gerados em src/assets/
+imgs/
