@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 // As folhas de papel gasto (geradas por scripts/gerar-texturas.py).
 const FOLHAS = Object.values(import.meta.glob('../assets/papel/*.webp', { eager: true, import: 'default' }))
@@ -61,37 +61,62 @@ const PASSO = 0.02
 // Encolhe o texto do miolo até ele caber inteiro na folha, para que cada criatura
 // ocupe uma página só. Devolve true se, mesmo no menor tamanho, ainda sobra
 // conteúdo abaixo do que está visível (aí vale mostrar o "continua ↓").
-function useCaberNaPagina(ref) {
+//
+// `conteudo` é o que identifica a página mostrada (o número dela). Quando muda,
+// a medida é refeita antes de o navegador pintar — ver o useLayoutEffect abaixo.
+function useCaberNaPagina(ref, conteudo) {
   const [temMais, setTemMais] = useState(false)
+
+  const ajustar = useCallback(() => {
+    const el = ref.current
+    if (!el) return
+    const transborda = () => el.scrollHeight - el.clientHeight > 1
+    // volta ao tamanho cheio e vai encolhendo só o necessário
+    let escala = 1
+    el.style.setProperty('--escala-texto', '1')
+    while (escala > ESCALA_MIN && transborda()) {
+      escala = Math.max(ESCALA_MIN, escala - PASSO)
+      el.style.setProperty('--escala-texto', escala.toFixed(2))
+    }
+    setTemMais(el.scrollHeight - el.scrollTop - el.clientHeight > 8)
+  }, [ref])
+
+  // A medida corre antes da pintura, e não no quadro seguinte. Era daí que vinha
+  // o salto de tamanho ao voltar uma página: a escala é propriedade do elemento,
+  // não do texto, e as duas páginas de cada criatura são sempre os mesmos dois
+  // elementos — só o conteúdo deles troca. Com a medida um quadro atrasada, o
+  // texto novo chegava a ser pintado uma vez com a escala da criatura anterior
+  // (de 0.70 a 1.00, conforme o tamanho do verbete) antes de assentar no valor
+  // dele, e era esse quadro que se via como as letras aparecendo maiores.
+  //
+  // Só aparecia ao virar para a esquerda por causa de como a dobra é composta
+  // durante a virada (ver idEsq/idDir em App.jsx): indo para a frente, a página
+  // de texto troca de conteúdo no começo da virada, escondida atrás da folha que
+  // passa por cima dela, e já assentou quando a folha sai; indo para trás, ela só
+  // troca quando a folha é retirada, à vista. O quadro errado existia nos dois
+  // sentidos; num deles a folha o cobria. A página da esquerda nunca mostrou o
+  // problema porque a gravura ocupa a sobra e o texto dela nunca precisa encolher.
+  useLayoutEffect(ajustar, [ajustar, conteudo])
+
   useEffect(() => {
     const el = ref.current
     if (!el) return
 
-    const transborda = () => el.scrollHeight - el.clientHeight > 1
-    const faltaAbaixo = () => el.scrollHeight - el.scrollTop - el.clientHeight > 8
-
+    // o ajuste muda o tamanho e acorda o observador de novo: uma vez por quadro
+    // basta. Aqui o quadro de atraso é o certo: mexer no estilo de dentro do
+    // próprio observador é o que dispara o erro de laço do ResizeObserver.
     let agendado = 0
-    const ajustar = () => {
-      agendado = 0
-      // volta ao tamanho cheio e vai encolhendo só o necessário
-      let escala = 1
-      el.style.setProperty('--escala-texto', '1')
-      while (escala > ESCALA_MIN && transborda()) {
-        escala = Math.max(ESCALA_MIN, escala - PASSO)
-        el.style.setProperty('--escala-texto', escala.toFixed(2))
-      }
-      setTemMais(faltaAbaixo())
-    }
-    // o ajuste muda o tamanho e acorda o observador de novo: uma vez por quadro basta
     const agendar = () => {
       if (agendado) return
-      agendado = requestAnimationFrame(ajustar)
+      agendado = requestAnimationFrame(() => {
+        agendado = 0
+        ajustar()
+      })
     }
 
-    agendar()
     // as fontes chegam depois da primeira medida e mudam a altura do texto
     document.fonts?.ready.then(agendar).catch(() => {})
-    const aoRolar = () => setTemMais(faltaAbaixo())
+    const aoRolar = () => setTemMais(el.scrollHeight - el.scrollTop - el.clientHeight > 8)
     el.addEventListener('scroll', aoRolar, { passive: true })
     const observador = new ResizeObserver(agendar)
     observador.observe(el)
@@ -101,7 +126,8 @@ function useCaberNaPagina(ref) {
       el.removeEventListener('scroll', aoRolar)
       observador.disconnect()
     }
-  }, [ref])
+  }, [ref, ajustar])
+
   return temMais
 }
 
@@ -119,7 +145,7 @@ function papelDa(numero) {
 
 export function Pagina({ lado, numero, cabeco, children }) {
   const corpo = useRef(null)
-  const temMais = useCaberNaPagina(corpo)
+  const temMais = useCaberNaPagina(corpo, numero)
   const papel = papelDa(numero)
 
   return (

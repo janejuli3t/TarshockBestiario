@@ -1,6 +1,8 @@
 // A ilustração de cada criatura, "impressa" no papel.
-// As pranchas são geradas por scripts/gerar-pranchas.py em src/assets/creatures/<id>.webp.
-// No computador a gravura ocupa o espaço que sobra na página e se encaixa nele.
+// As pranchas são geradas por scripts/gerar-pranchas.py em src/assets/creatures/<id>.webp,
+// todas quadradas e com a tinta ocupando a mesma fração do quadrado. É o que
+// permite ao CSS dar a todas a mesma caixa e mandá-las preenchê-la: o tamanho na
+// página sai da tela do leitor, não da resolução nem do formato do arquivo.
 const modulos = import.meta.glob('../assets/creatures/*.webp', { eager: true, import: 'default' })
 const PRANCHAS = Object.fromEntries(
   Object.entries(modulos).map(([caminho, url]) => [caminho.slice(caminho.lastIndexOf('/') + 1, -'.webp'.length), url]),

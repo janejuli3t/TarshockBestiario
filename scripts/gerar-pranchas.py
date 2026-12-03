@@ -152,6 +152,34 @@ def gerar(
     salvar(nome, tinta)
 
 
+# ---------- padronização do tamanho ----------
+# As pranchas chegam aqui de origens que não têm nada a ver uma com a outra: foto
+# em pé, desenho quadrado, pintura deitada, recorte pequeno do Obsidian. O desenho
+# de cada uma ocupa uma parte diferente do arquivo, e o arquivo tem uma proporção
+# diferente do outro — e era isso que fazia o Crocodiliano aparecer com pouco mais
+# da metade do tamanho do Escavador na mesma tela. A página mostra a prancha
+# inteira dentro da caixa que tem (object-fit: contain), então quem manda no
+# tamanho que o olho vê não é a prancha: é o retângulo em volta dela. Prancha em
+# pé dentro de caixa baixa e larga fica estreita; prancha deitada dentro de caixa
+# alta fica curta; e a caixa muda de proporção de um monitor para o outro, o que
+# fazia o mesmo bicho ter tamanhos diferentes em máquinas diferentes.
+#
+# A correção é tirar a proporção da conta: toda prancha sai daqui quadrada, com a
+# tinta no meio ocupando sempre a mesma fração do quadrado. Aí a caixa da página
+# trata todas do mesmo jeito, e o tamanho na tela passa a ser só o tamanho da
+# caixa — que é o que escala com o monitor.
+#
+# A fração é medida pela média geométrica dos lados do desenho (√(largura×altura)),
+# não pelo maior lado: é ela que acompanha a área, e área é o que o olho lê como
+# "tamanho". Por largura, um bicho deitado ficaria com a mesma largura de um bicho
+# em pé e metade da área aparente.
+LADO_MAX = 900            # lado do quadrado final; prancha de origem pequena fica menor
+FOLGA = 0.10              # vazio em volta da tinta antes de esfumar, para a borda ter onde se dissolver
+FRACAO_TINTA = 0.76       # média geométrica do desenho, em fração do lado do quadrado
+EXTENSAO_MAX = 0.95       # nenhum lado do desenho passa disto, para nada tocar a borda
+LIMIAR_RECORTE = 8        # abaixo disto é papel, não tinta esmaecida: pode cortar
+LIMIAR_MEDIDA = 40        # o halo esmaecido não conta como tamanho do desenho
+
 # o cinza da tinta cheia: abaixo disso não há como escurecer mais
 PISO = round(0.299 * TINTA[0] + 0.587 * TINTA[1] + 0.114 * TINTA[2])
 # Quanto da borda se dissolve no papel, em fração do lado menor da prancha.
@@ -175,7 +203,7 @@ def media_da_borda(alfa: Image.Image) -> float:
     return sum(pontos) / len(pontos)
 
 
-def esfumar(alfa: Image.Image, semente: int) -> Image.Image:
+def esfumar(alfa: Image.Image, semente: int, borda: float) -> Image.Image:
     """Dissolve a borda da prancha no papel, em vez de cortá-la na reta.
 
     Uma prancha que termina numa linha perfeitamente reta lê-se como um
@@ -190,7 +218,7 @@ def esfumar(alfa: Image.Image, semente: int) -> Image.Image:
     num papel que já bebeu a tinta.
     """
     w, h = alfa.size
-    raio = max(6, round(min(w, h) * (ESFUMADO + ESFUMADO_OPACA * media_da_borda(alfa) / 255)))
+    raio = max(6, round(min(w, h) * (ESFUMADO + ESFUMADO_OPACA * borda / 255)))
     rng = random.Random(semente)
 
     def lado(de, para, quantos):
@@ -230,6 +258,78 @@ def esfumar(alfa: Image.Image, semente: int) -> Image.Image:
     return ImageChops.multiply(alfa, mascara)
 
 
+def caixa_da_tinta(alfa: Image.Image, limiar: int):
+    """Onde está o desenho dentro da prancha, ignorando o papel em volta."""
+    return alfa.point(lambda v: 255 if v > limiar else 0).getbbox()
+
+
+def recortar_na_tinta(alfa: Image.Image):
+    """Corta o papel vazio em volta do desenho, deixando uma folga igual em todas.
+
+    É o que falta para duas pranchas de mesmo tamanho valerem o mesmo: a do
+    Crocodiliano tinha o terço de cima quase vazio, então o bicho entrava na
+    página menor que o do vizinho mesmo com o arquivo do mesmo tamanho. Depois do
+    corte, todas têm a mesma folga, e a folga é o que o esfumado vai comer.
+    """
+    caixa = caixa_da_tinta(alfa, LIMIAR_RECORTE)
+    if not caixa:
+        return alfa, media_da_borda(alfa)
+    esq, topo, dir, base = caixa
+    # A medida sai do recorte justo, antes da folga, e não depois: é ela que diz ao
+    # esfumado se esta prancha chega opaca até a borda (e portanto precisa se
+    # dissolver bem mais longe) ou se já termina em papel. Medida depois da folga,
+    # toda prancha pareceria terminar em papel — e as que vieram de fundo escuro,
+    # como os Lobos e os Ursos, voltariam para a página como um quadrado preto.
+    borda = media_da_borda(alfa.crop(caixa))
+    # A folga fica presa dentro da prancha: corta-se o que está vazio, nunca se
+    # inventa vazio onde o desenho já ia até a borda. É o que separa os dois
+    # casos. No Crocodiliano sobra papel em cima e o corte o tira; no Darko, cujo
+    # papel cinzento da foto cobre a prancha inteira, não há o que cortar e a
+    # prancha chega ao esfumado do mesmo tamanho que chegava antes — se ganhasse
+    # uma folga transparente em volta, o esfumado se perderia nela e o painel
+    # cinzento voltaria para a página como um retângulo de canto vivo.
+    folga = round(min(dir - esq, base - topo) * FOLGA)
+    recorte = (max(0, esq - folga), max(0, topo - folga),
+               min(alfa.width, dir + folga), min(alfa.height, base + folga))
+    return alfa.crop(recorte), borda
+
+
+def padronizar(alfa: Image.Image) -> Image.Image:
+    """Põe o desenho no meio de um quadrado, sempre do mesmo tamanho relativo.
+
+    Escala pela média geométrica dos lados, que é a medida que acompanha a área;
+    quem for muito deitado ou muito em pé bate antes no limite de extensão e sai
+    um pouco menor em área — não há como evitar sem cortar o bicho, e é o caso de
+    uma prancha só.
+    """
+    caixa = caixa_da_tinta(alfa, LIMIAR_MEDIDA) or alfa.getbbox()
+    if not caixa:
+        return alfa
+    larg, alt = caixa[2] - caixa[0], caixa[3] - caixa[1]
+
+    # o quadrado nasce do tamanho que o desenho já tem: prancha de origem pequena
+    # não é ampliada aqui (ficaria borrada no arquivo), só ganha um quadrado menor.
+    # Na página isso não muda nada: lá quem manda é a fração, não o pixel.
+    lado = min(LADO_MAX, round((larg * alt) ** 0.5 / FRACAO_TINTA))
+
+    escala = min(
+        lado * FRACAO_TINTA / (larg * alt) ** 0.5,   # iguala a área
+        lado * EXTENSAO_MAX / max(larg, alt),        # mas nada toca a borda
+    )
+    novo = (max(1, round(alfa.width * escala)), max(1, round(alfa.height * escala)))
+    alfa = alfa.resize(novo, Image.LANCZOS)
+
+    # centra pela caixa do desenho, não pela da prancha: o que tem que ficar no
+    # meio do quadrado é o bicho, e ele raramente está no meio do arquivo de origem
+    caixa = caixa_da_tinta(alfa, LIMIAR_MEDIDA) or (0, 0, alfa.width, alfa.height)
+    quadrado = Image.new("L", (lado, lado), 0)
+    quadrado.paste(alfa, (
+        round(lado / 2 - (caixa[0] + caixa[2]) / 2),
+        round(lado / 2 - (caixa[1] + caixa[3]) / 2),
+    ))
+    return quadrado
+
+
 def salvar(nome: str, prancha: Image.Image) -> None:
     """Grava a prancha como tinta sobre nada: a cor é sempre a mesma e o que
     varia é quanta tinta há em cada ponto (o canal alfa). É o equivalente exato
@@ -240,12 +340,17 @@ def salvar(nome: str, prancha: Image.Image) -> None:
     alfa = cinza.point(
         lambda v: round(round(min(255, (255 - v) * 255 / (255 - PISO)) / degrau) * degrau)
     )
-    alfa = esfumar(alfa, semente=sum(nome.encode()))
-    tamanho = prancha.size
-    camadas = [Image.new("L", tamanho, c) for c in TINTA]
+    # a ordem importa: corta o vazio, dissolve a borda do que sobrou (é a borda do
+    # desenho que tem que se perder no papel, não a do arquivo) e só então
+    # padroniza o tamanho, que leva o esfumado junto na mesma proporção
+    alfa, borda = recortar_na_tinta(alfa)
+    alfa = esfumar(alfa, semente=sum(nome.encode()), borda=borda)
+    alfa = padronizar(alfa)
+
+    camadas = [Image.new("L", alfa.size, c) for c in TINTA]
     saida = DESTINO / f"{nome}.webp"
     Image.merge("RGBA", (*camadas, alfa)).save(saida, "WEBP", quality=84, method=6)
-    print(f"{saida.relative_to(RAIZ)}  {prancha.width}x{prancha.height}  {saida.stat().st_size // 1024} kB")
+    print(f"{saida.relative_to(RAIZ)}  {alfa.width}x{alfa.height}  {saida.stat().st_size // 1024} kB")
 
 
 if __name__ == "__main__":
